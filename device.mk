@@ -3,6 +3,11 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+# Ported from Seuj09/android_device_infinix_X6525@51c6c77: replace the stock
+# Android 13 Go 128m/256m Dalvik heap profile with AOSP's standard 4GB
+# profile, since this tree now targets a non-Go platform build.
+$(call inherit-product, frameworks/native/build/phone-xhdpi-4096-dalvik-heap.mk)
+
 # APEX updates
 $(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
 
@@ -11,7 +16,14 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota/launch_with_ven
 PRODUCT_VIRTUAL_AB_COMPRESSION := true
 
 # API level
+#
+# PRODUCT_SHIPPING_API_LEVEL is the Treble vendor-interface contract the
+# vendor blobs below were built against (VNDK 33 / Android 13), not the
+# platform version this tree builds against. It must stay pinned here even
+# as the platform moves to a newer Android version, or VINTF will reject
+# these (unchanged) vendor blobs on every boot/OTA check.
 PRODUCT_SHIPPING_API_LEVEL := 33
+PRODUCT_EXTRA_VNDK_VERSIONS := 33
 
 # Dynamic partitions
 PRODUCT_USE_DYNAMIC_PARTITIONS := true

@@ -1,0 +1,17 @@
+[
+    {
+        "_comment1": "TODO: fill in the real repo URL once it exists under the",
+        "_comment2": "Classity-Real org (or wherever the vendor/<oem>/<SOC> blobs repo",
+        "_comment3": "lives) — this file won't resolve dependencies until it's real.",
+        "repository": "vendor_infinix_X6525",
+        "target_path": "vendor/infinix/X6525"
+    },
+    {
+        "_comment1": "TODO: point this at the Helix kernel repo's actual URL.",
+        "_comment2": "This device tree currently builds with TARGET_FORCE_PREBUILT_KERNEL",
+        "_comment3": ":= true (see BoardConfig.mk), so this entry is only needed once/if",
+        "_comment4": "you switch to building the kernel from source.",
+        "repository": "kernel_infinix_X6525",
+        "target_path": "kernel/infinix/X6525"
+    }
+]

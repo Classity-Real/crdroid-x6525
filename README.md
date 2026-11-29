@@ -1,13 +1,51 @@
 # Android device tree for Infinix Smart 8 (X6525)
 
-LineageOS 20 (Android 13) device tree for the Infinix Smart 8 X6525
-(Unisoc T606 / UMS9230 / qogirl6).
+crDroid device tree for the Infinix Smart 8 X6525 (Unisoc T606 / UMS9230 /
+qogirl6), converted from the original LineageOS 20 (Android 13) tree.
 
 Build target:
 
 ```
-lineage_X6525-userdebug
+crdroid_X6525-userdebug
 ```
+
+## crDroid conversion notes
+
+This branch (`12.0`) was converted from the LineageOS tree with reference to
+[Seuj09/android_device_infinix_X6525](https://github.com/Seuj09/android_device_infinix_X6525/tree/lunaris-16.2)
+(Lunaris, a real Android 16 platform build running on the same VNDK 33
+Unisoc vendor blobs as this device). Done so far:
+
+- Product identity switched from `lineage_X6525` to `crdroid_X6525`
+  (`crdroid_X6525.mk`, `AndroidProducts.mk`).
+- `BoardConfig.mk`: ISA bumped to `armv8-2a-dotprod` / `cortex-a55` baseline
+  (T606 is all-ARMv8.2-A cores; see inline comment).
+- `device.mk`: inherits AOSP's 4GB Dalvik heap profile instead of the stock
+  Android-13-Go 128m/256m profile, and adds `PRODUCT_EXTRA_VNDK_VERSIONS :=
+  33` alongside the existing `PRODUCT_SHIPPING_API_LEVEL := 33` Treble pin.
+- Added `crdroid.dependencies` (needs real repo URLs filled in — see the
+  TODOs in that file) and a `.github/workflows/build.yml` using the
+  `namespace-profile-workshop` runner.
+
+**Not done / needs your verification before this actually builds or boots:**
+
+- `vendor/crdroid/config/common_full_phone.mk` in `crdroid_X6525.mk` is the
+  conventional crDroid path but is **unverified** against a real crDroid
+  manifest checkout — confirm it resolves once `vendor/crdroid` is synced.
+- No `overlay/crdroid` directory was added. crDroid's own build docs expect
+  device-specific overlays at `overlay/frameworks/base/core/res/res/values/
+  config.xml` and `overlay/frameworks/base/packages/SystemUI/res/values/
+  config.xml` with crDroid's `cr_config.xml` keys — those keys weren't
+  fabricated here since getting them wrong silently produces a broken
+  overlay; copy them from a crDroid device tree for a similar chipset.
+- The LMKD/ZRAM/governor numeric tuning Lunaris iterated on
+  (`x6525-perf.rc`, `swap_free_low_percentage`, etc.) was **not** ported —
+  those values came from live `/proc/meminfo` + `oom_diag.sh` debugging on
+  their specific build and would need the same validation here rather than
+  being copied blind.
+- `crdroid.dependencies`' vendor/kernel repo URLs are placeholders.
+- The CI workflow's `crdroid_branch` default (`12.0`) and local_manifest
+  revision are unverified against the actual crDroid manifest.
 
 See the top-level `README.md` and `docs/BRINGUP.md` in this repo for the full
 walkthrough. The short version:

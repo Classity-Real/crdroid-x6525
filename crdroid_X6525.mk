@@ -1,7 +1,12 @@
 #
 # SPDX-FileCopyrightText: The LineageOS Project
+# SPDX-FileCopyrightText: The crDroid Project
 # SPDX-License-Identifier: Apache-2.0
 #
+# Converted from lineage_X6525.mk. Per crDroid's rules-and-guidelines repo,
+# release branches are named after the current Android version (this tree
+# ships on VNDK/API level 33 vendor blobs — see device.mk for why that stays
+# pinned even as the platform build itself tracks a newer Android version).
 
 # Inherit from those products. Most specific first.
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
@@ -10,19 +15,21 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
 # GSI AVB keys: the stock vendor_boot ramdisk carries
 # /avb/{q,r,s}-gsi.avbpubkey, so as long as you keep the stock vendor_boot
 # (bring-up path A in docs/BRINGUP.md) nothing needs to be installed here.
-# There is no gsi_keys.mk in lineage-20.0; the closest thing is
-# $(SRC_TARGET_DIR)/product/developer_gsi_keys.mk, which installs the
-# *developer* GSI keys under different file names. Only inherit it if you
-# actually intend to boot a developer GSI with verified boot.
 
 # Inherit from the Infinix X6525 device tree.
 $(call inherit-product, device/infinix/X6525/device.mk)
 
-# Inherit some common Lineage stuff.
-$(call inherit-product, vendor/lineage/config/common_full_phone.mk)
+# Inherit crDroid's common config.
+#
+# NOTE: verify this path against your actual crDroid manifest checkout —
+# `vendor/crdroid/config/common_full_phone.mk` is the standard crDroid roomservice
+# layout (mirrors vendor/lineage/config/common_full_phone.mk, which this file
+# replaced), but confirm it resolves once vendor/crdroid is synced, since some
+# crDroid manifest revisions have moved per-product configs around.
+$(call inherit-product, vendor/crdroid/config/common_full_phone.mk)
 
 PRODUCT_DEVICE := X6525
-PRODUCT_NAME := lineage_X6525
+PRODUCT_NAME := crdroid_X6525
 PRODUCT_BRAND := Infinix
 PRODUCT_MODEL := Infinix X6525
 PRODUCT_MANUFACTURER := Infinix

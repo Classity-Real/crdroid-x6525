@@ -9,10 +9,17 @@ DEVICE_PATH := device/infinix/X6525
 # Architecture
 # ----------------------------------------------------------------------------
 TARGET_ARCH := arm64
-TARGET_ARCH_VARIANT := armv8-a
+# Ported from Seuj09/android_device_infinix_X6525@51c6c77 ("Real Android 16
+# ROM optimizations, verified against LunarisOS 3.13 source"): T606 is
+# 2x Cortex-A75 + 6x Cortex-A55, all ARMv8.2-A, so the baseline ISA can use
+# v8.2 features (LSE atomics, FP16, DotProd) instead of the generic v8.0
+# baseline. TARGET_CPU_VARIANT stays the little-core (A55) baseline since
+# that's the safe common denominator; TARGET_CPU_VARIANT_RUNTIME below still
+# dispatches A75-tuned code on the big cores at runtime.
+TARGET_ARCH_VARIANT := armv8-2a-dotprod
 TARGET_CPU_ABI := arm64-v8a
 TARGET_CPU_ABI2 :=
-TARGET_CPU_VARIANT := generic
+TARGET_CPU_VARIANT := cortex-a55
 TARGET_CPU_VARIANT_RUNTIME := cortex-a75
 
 TARGET_2ND_ARCH := arm

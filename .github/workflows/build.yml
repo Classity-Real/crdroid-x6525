@@ -1,0 +1,97 @@
+name: Build crDroid X6525
+
+# Manual-dispatch only: a full AOSP/crDroid build is multi-hour and
+# multi-hundred-GB, so this isn't wired to push/PR triggers.
+on:
+  workflow_dispatch:
+    inputs:
+      crdroid_branch:
+        description: >
+          crDroid manifest branch to sync. NOTE: this repo's own branch is
+          named "12.0" (crDroid's own ROM-version numbering, not an Android
+          version), independent of the Treble/VNDK pin in device.mk and
+          BoardConfig.mk (33 = Android 13) and whatever platform Android
+          version the inherited crDroid config actually builds. Confirm this
+          value resolves against the real crDroid manifest before relying on
+          it — it is not verified in this change.
+        required: true
+        default: "12.0"
+      lunch_target:
+        description: "Lunch/brunch target"
+        required: true
+        default: "crdroid_X6525-userdebug"
+
+jobs:
+  build:
+    runs-on: namespace-profile-workshop
+    timeout-minutes: 600
+    steps:
+      - name: Checkout device tree
+        uses: actions/checkout@v4
+        with:
+          path: device-tree-checkout
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc "$AGENT_TOOLSDIRECTORY" || true
+          df -h
+
+      - name: Install repo tool
+        run: |
+          mkdir -p ~/bin
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo
+          chmod a+x ~/bin/repo
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Configure git identity
+        run: |
+          git config --global user.name "crDroid Builder"
+          git config --global user.email "builder@users.noreply.github.com"
+          git config --global color.ui false
+
+      - name: Init crDroid manifest
+        working-directory: ${{ github.workspace }}
+        run: |
+          mkdir -p crdroid && cd crdroid
+          repo init -u https://github.com/crdroidandroid/android.git \
+            -b "${{ github.event.inputs.crdroid_branch }}" --git-lfs --depth=1
+
+      - name: Add local_manifest for this device tree + its dependencies
+        working-directory: ${{ github.workspace }}/crdroid
+        run: |
+          mkdir -p .repo/local_manifests
+          cat > .repo/local_manifests/device_x6525.xml <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+            <!--
+              This checks out our own device tree by remote path, not from
+              ${{ github.workspace }}/device-tree-checkout — that path only
+              carries the PR/commit this workflow is validating. Replace the
+              remote/revision below once the device tree, vendor blobs repo,
+              and kernel repo (see crdroid.dependencies) have real homes.
+            -->
+            <project name="Classity-Real/crdroid-x6525"
+                     path="device/infinix/X6525"
+                     remote="github"
+                     revision="12.0" />
+            <!-- TODO: vendor/infinix/X6525 and kernel/infinix/X6525 entries
+                 from crdroid.dependencies go here once those repos exist. -->
+          </manifest>
+          EOF
+
+      - name: Repo sync
+        working-directory: ${{ github.workspace }}/crdroid
+        run: repo sync -c --no-clone-bundle --no-tags -j$(nproc) --force-sync
+
+      - name: Build
+        working-directory: ${{ github.workspace }}/crdroid
+        run: |
+          source build/envsetup.sh
+          brunch "${{ github.event.inputs.lunch_target }}"
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: crdroid-X6525-${{ github.run_id }}
+          path: crdroid/out/target/product/X6525/*.zip
+          retention-days: 7
