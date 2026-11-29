@@ -36,12 +36,16 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc "$AGENT_TOOLSDIRECTORY" || true
           df -h
 
-      - name: Install repo tool
+      - name: Install repo tool and ccache
         run: |
           mkdir -p ~/bin
           curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo
           chmod a+x ~/bin/repo
           echo "$HOME/bin" >> "$GITHUB_PATH"
+          # envsetup.sh runs `ccache_path=$(which ccache)` unconditionally;
+          # without this, `which` exiting 1 under `bash -e` kills the Build
+          # step before lunch/mka ever runs (see run 46284790136).
+          sudo apt-get update -qq && sudo apt-get install -y -qq ccache
 
       - name: Configure git identity
         run: |
@@ -112,7 +116,14 @@ jobs:
         working-directory: ${{ github.workspace }}/crdroid
         run: |
           set -x
+          # envsetup.sh does several `which <optional-tool>` probes (ccache,
+          # among others) that are allowed to come up empty — that's normal,
+          # not a failure. Source it with errexit off so a missing optional
+          # tool can't abort the step the way it did in run 46284790136, then
+          # re-enable errexit for the parts that should actually fail loud.
+          set +e
           source build/envsetup.sh
+          set -e
           lunch "${{ github.event.inputs.lunch_target }}"
           mka bacon 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
 
