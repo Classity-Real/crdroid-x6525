@@ -83,15 +83,52 @@ jobs:
         working-directory: ${{ github.workspace }}/crdroid
         run: repo sync -c --no-clone-bundle --no-tags -j$(nproc) --force-sync
 
+      # Diagnostic check added after a run (46284212718) died instantly and
+      # silently in the Build step. The preceding repo-sync log in that run
+      # printed hardware/qcom-caf/sdm845 "shared project" lines — unrelated
+      # Snapdragon-845 paths that have nothing to do with this Unisoc device
+      # — which only happens when repo's project-dedup logic finds another
+      # checkout already sharing objects on disk. That, plus a full-manifest
+      # sync finishing in under 3 minutes, points at this runner reusing a
+      # stale/unrelated cached tree rather than giving us a clean one. This
+      # step fails loudly, with real diagnostics, instead of letting a
+      # missing/broken build/ directory surface as a bare exit-1 with no
+      # output three minutes later.
+      - name: Verify synced tree before building
+        working-directory: ${{ github.workspace }}/crdroid
+        run: |
+          echo "--- disk usage ---"
+          df -h .
+          echo "--- top-level dirs ---"
+          ls -la
+          echo "--- repo manifest project count ---"
+          repo list | wc -l
+          echo "--- device tree actually present? ---"
+          ls -la device/infinix/X6525 || { echo "FAIL: device/infinix/X6525 missing after sync"; exit 1; }
+          echo "--- build/envsetup.sh present? ---"
+          test -f build/envsetup.sh || { echo "FAIL: build/envsetup.sh missing after sync — tree is incomplete/stale"; exit 1; }
+
       - name: Build
         working-directory: ${{ github.workspace }}/crdroid
         run: |
+          set -x
           source build/envsetup.sh
-          brunch "${{ github.event.inputs.lunch_target }}"
+          lunch "${{ github.event.inputs.lunch_target }}"
+          mka bacon 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
 
       - name: Upload build output
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: crdroid-X6525-${{ github.run_id }}
           path: crdroid/out/target/product/X6525/*.zip
           retention-days: 7
+
+      - name: Upload build log (always, for debugging failures)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crdroid-X6525-build-log-${{ github.run_id }}
+          path: build.log
+          retention-days: 7
+          if-no-files-found: ignore
