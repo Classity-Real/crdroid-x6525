@@ -134,6 +134,14 @@ jobs:
         working-directory: ${{ github.workspace }}/crdroid
         run: |
           set -x
+          # `mka bacon 2>&1 | tee build.log` without pipefail reports the
+          # PIPELINE's exit code as tee's (always 0), so a real build
+          # failure was being masked as step/job "success" — confirmed in
+          # run 46328943404: Soong failed with dozens of missing vendor
+          # module source paths and "soong bootstrap failed with: exit
+          # status 1", but the job still went green because of this. set
+          # -o pipefail makes the pipeline fail when mka does.
+          set -o pipefail
           # envsetup.sh does several `which <optional-tool>` probes (ccache,
           # among others) that are allowed to come up empty — that's normal,
           # not a failure. Source it with errexit off so a missing optional

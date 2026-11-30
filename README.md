@@ -64,7 +64,43 @@ Unisoc vendor blobs as this device). Done so far:
   resolves to `lineage-20.0` / `android-13.0.0_r75` (Android 13), which
   matches, and is now the workflow's default.
 
-**Not done / needs your verification before this actually builds or boots:**
+## Current hard blocker: this cannot build in CI as-is
+
+Run 46328943404's Build step actually **failed** (Soong: dozens of missing
+module source paths under `vendor/infinix/X6525/proprietary/...`, then
+`soong bootstrap failed with: exit status 1`) — but the workflow reported
+the job as green, because `mka bacon 2>&1 | tee build.log` had no
+`set -o pipefail`, so the pipeline's exit code came from `tee` (always 0)
+instead of `mka`. That masking bug is now fixed in `build.yml`.
+
+The real failure underneath is structural, not a config mistake:
+`Seuj09/android_vendor_infinix_X6525`'s own README states
+`proprietary/` **is git-ignored** — only the generated makefiles
+(`Android.bp`, `Android.mk`, `BoardConfigVendor.mk`, `X6525-vendor.mk`) are
+committed. The actual binary vendor blobs are never on GitHub; the
+maintainer runs `device/infinix/X6525/extract-files.sh` against a stock
+firmware dump locally and that output never leaves their machine. This
+tree's own `proprietary-files.txt` (5,038 entries) confirms the same
+expectation on our side.
+
+**This means CI cannot produce a bootable build by syncing public repos
+alone.** To get past this, one of the following has to happen:
+
+1. Someone with a stock X6525 firmware dump (or the already-extracted
+   `proprietary/` tree from a working local build) uploads it somewhere
+   the workflow can pull from — a private blob storage location, a
+   release asset, or a repo that (unlike the public one) actually commits
+   `proprietary/`.
+2. The build runs somewhere with that dump already on disk (e.g. a
+   self-hosted runner with the blobs pre-staged), rather than a fresh
+   GitHub-hosted runner syncing from scratch each time.
+
+I don't have access to such a dump and won't fabricate blob file content —
+these are proprietary Unisoc/Infinix/Transsion binaries, not something to
+invent. Let me know which path you want to take.
+
+**Not done / needs your verification before this actually builds or boots
+(moot until the blocker above is resolved):**
 
 - No `overlay/crdroid` directory was added. crDroid's own build docs expect
   device-specific overlays at `overlay/frameworks/base/core/res/res/values/
