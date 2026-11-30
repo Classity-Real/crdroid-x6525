@@ -291,6 +291,7 @@ jobs:
                   raise SystemExit("FAIL: could not locate tokenizer method end")
               source = source.replace(anchor, final_check, 1)
 
+              source = source.replace("options &= OPTION_TOKEN_ONLY", "options & OPTION_TOKEN_ONLY")
               path.write_text(source)
               print("Backported OPTION_CHECK_BRACKETS with balanced-parenthesis validation")
           else:
