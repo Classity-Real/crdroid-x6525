@@ -135,7 +135,41 @@ jobs:
               real, it should be diagnosed and fixed as a scoped patch/
               cherry-pick against crDroid's own frameworks/base, not a full
               fork substitution.
+
+              Root cause, confirmed by direct diff: crDroid's branch-13.0
+              default.xml pins packages/services/Mms to LineageOS's own
+              fork (LineageOS/android_packages_services_Mms, lineage-20.0),
+              whose MmsService.java implements an IMms with an extra
+              "int callingUser" parameter on several methods (sendMessage,
+              downloadMessage, addMultimediaMessageDraft) — a LineageOS-
+              specific multi-user extension present as far back as that
+              fork's lineage-17.1 branch. But frameworks/base in this same
+              manifest is pinned to crDroid's OWN fork
+              (crdroidandroid/android_frameworks_base, 13.0), whose
+              IMms.aidl is plain AOSP — no callingUser param at all
+              (confirmed by extracting mms/java/com/android/internal/
+              telephony/IMms.aidl from that exact revision). The two forks
+              were never meant to be paired; this mismatch is baked into
+              crDroid's own public manifest and no crDroid-maintained fork
+              of packages/services/Mms exists to swap in instead.
+
+              Fix: pin packages/services/Mms to plain AOSP's own copy of
+              the same project instead of LineageOS's fork, at the tag
+              matching this manifest's own AOSP base (android-13.0.0_r75 —
+              see default.xml's superproject revision). Confirmed by
+              fetching that exact tag from android.googlesource.com that
+              its MmsService.java uses addMultimediaMessageDraft(String,
+              Uri) with no callingUser param, matching crDroid's IMms.aidl
+              exactly. No GitHub mirror of packages/services/Mms exists
+              under aosp-mirror (checked: 0 results), so this pulls
+              directly from AOSP's own git host via a new remote.
             -->
+            <remote name="aosp-googlesource" fetch="https://android.googlesource.com/" />
+            <remove-project name="LineageOS/android_packages_services_Mms" />
+            <project name="platform/packages/services/Mms"
+                     path="packages/services/Mms"
+                     remote="aosp-googlesource"
+                     revision="refs/tags/android-13.0.0_r75" />
             <project name="Classity-Real/crdroid-x6525"
                      path="device/infinix/X6525"
                      remote="github"
