@@ -113,6 +113,30 @@ jobs:
           done
           echo "Kernel, DTB and DTBO prebuilts copied and verified"
 
+      - name: Assemble recovery kernel modules
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -e
+          SOURCE="original-device-tree/prebuilts/modules"
+          DEVICE="crdroid/device/infinix/X6525"
+          DEST="$DEVICE/prebuilts/recovery_modules"
+          mkdir -p "$DEST"
+          while IFS= read -r module; do
+            [ -n "$module" ] || continue
+            if [ -s "$SOURCE/vendor_ramdisk/$module" ]; then
+              cp "$SOURCE/vendor_ramdisk/$module" "$DEST/$module"
+            elif [ -s "$SOURCE/vendor_dlkm/$module" ]; then
+              cp "$SOURCE/vendor_dlkm/$module" "$DEST/$module"
+            else
+              echo "FAIL: recovery module missing from both source sets: $module"
+              exit 1
+            fi
+            cmp -s "$SOURCE/vendor_ramdisk/$module" "$DEST/$module" 2>/dev/null || cmp -s "$SOURCE/vendor_dlkm/$module" "$DEST/$module"
+          done < "$DEVICE/rootdir/etc/modules.load.recovery"
+          test -s "$DEST/adaptive-ts.ko"
+          echo "Recovery modules copied: $(find "$DEST" -maxdepth 1 -type f -name '*.ko' | wc -l)"
+          sha256sum "$DEST/adaptive-ts.ko"
+
       - name: Copy X6525 firmware prebuilts
         working-directory: ${{ github.workspace }}/crdroid
         run: |
