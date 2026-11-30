@@ -27,11 +27,29 @@ Unisoc vendor blobs as this device). Done so far:
   TODOs in that file) and a `.github/workflows/build.yml` using the
   `namespace-profile-workshop` runner.
 
+**Resolved via build-failure iteration:**
+
+- The crDroid common-config inherit path was wrong: build run 46284790136
+  (after the vendor-blobs fix below) failed dumpvars on
+  `vendor/crdroid/config/common_full_phone.mk` not existing. Checked
+  crdroidandroid/android's manifest directly (branches `12.0` and `13.0`,
+  `snippets/crdroid.xml`): crDroid's vendor config repo
+  (`crdroidandroid/android_vendor_crdroid`) is actually checked out at path
+  **`vendor/lineage`**, not `vendor/crdroid` — it reuses Lineage's directory
+  layout. `crdroid_X6525.mk` now inherits
+  `vendor/lineage/config/common_full_phone.mk`, confirmed present in that
+  repo on both branches.
+- The CI workflow's `crdroid_branch` default was also wrong: it blindly
+  copied this device tree's own git branch name (`"12.0"`), but that string
+  is unrelated to crDroid's manifest branch of the same name. Checked each
+  crDroid manifest branch's `default.xml`: branch `12.0` resolves to
+  `lineage-19.0` / `android-12.0.0_r29` (Android 12) — a platform/vendor
+  mismatch against this tree's VNDK 33 (Android 13) blobs. Branch `13.0`
+  resolves to `lineage-20.0` / `android-13.0.0_r75` (Android 13), which
+  matches, and is now the workflow's default.
+
 **Not done / needs your verification before this actually builds or boots:**
 
-- `vendor/crdroid/config/common_full_phone.mk` in `crdroid_X6525.mk` is the
-  conventional crDroid path but is **unverified** against a real crDroid
-  manifest checkout — confirm it resolves once `vendor/crdroid` is synced.
 - No `overlay/crdroid` directory was added. crDroid's own build docs expect
   device-specific overlays at `overlay/frameworks/base/core/res/res/values/
   config.xml` and `overlay/frameworks/base/packages/SystemUI/res/values/

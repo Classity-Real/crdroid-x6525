@@ -21,12 +21,13 @@ $(call inherit-product, device/infinix/X6525/device.mk)
 
 # Inherit crDroid's common config.
 #
-# NOTE: verify this path against your actual crDroid manifest checkout —
-# `vendor/crdroid/config/common_full_phone.mk` is the standard crDroid roomservice
-# layout (mirrors vendor/lineage/config/common_full_phone.mk, which this file
-# replaced), but confirm it resolves once vendor/crdroid is synced, since some
-# crDroid manifest revisions have moved per-product configs around.
-$(call inherit-product, vendor/crdroid/config/common_full_phone.mk)
+# Verified against crdroidandroid/android's 12.0-branch manifest
+# (snippets/crdroid.xml): crDroid's own vendor config repo
+# (crdroidandroid/android_vendor_crdroid) is checked out at path
+# `vendor/lineage`, not `vendor/crdroid` — it reuses Lineage's directory
+# layout for compatibility with lineage-derived device trees. Confirmed
+# config/common_full_phone.mk exists in that repo at branch 12.0.
+$(call inherit-product, vendor/lineage/config/common_full_phone.mk)
 
 PRODUCT_DEVICE := X6525
 PRODUCT_NAME := crdroid_X6525

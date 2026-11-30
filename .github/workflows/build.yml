@@ -7,15 +7,17 @@ on:
     inputs:
       crdroid_branch:
         description: >
-          crDroid manifest branch to sync. NOTE: this repo's own branch is
-          named "12.0" (crDroid's own ROM-version numbering, not an Android
-          version), independent of the Treble/VNDK pin in device.mk and
-          BoardConfig.mk (33 = Android 13) and whatever platform Android
-          version the inherited crDroid config actually builds. Confirm this
-          value resolves against the real crDroid manifest before relying on
-          it — it is not verified in this change.
+          crDroid manifest branch to sync. Verified against
+          crdroidandroid/android's branch list + each branch's default.xml:
+          branch "13.0" resolves to lineage-20.0 / android-13.0.0_r75
+          (Android 13), matching this device tree's VNDK 33 vendor-blob pin
+          in device.mk/BoardConfig.mk. (This repo's own git branch is
+          separately named "12.0" — that's just this repo's branch name,
+          unrelated to crDroid's manifest branch of the same coincidental
+          string; using "12.0" here would sync an Android-12-era manifest
+          against Android-13 vendor blobs.)
         required: true
-        default: "12.0"
+        default: "13.0"
       lunch_target:
         description: "Lunch/brunch target"
         required: true
