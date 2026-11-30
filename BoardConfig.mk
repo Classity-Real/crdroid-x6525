@@ -250,4 +250,6 @@ BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES := true
 # ----------------------------------------------------------------------------
 # Vendor
 # ----------------------------------------------------------------------------
+include vendor/lineage/config/BoardConfigSoong.mk
+
 include vendor/infinix/X6525/BoardConfigVendor.mk
