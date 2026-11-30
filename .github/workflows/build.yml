@@ -192,6 +192,19 @@ jobs:
           echo "--- build/envsetup.sh present? ---"
           test -f build/envsetup.sh || { echo "FAIL: build/envsetup.sh missing after sync — tree is incomplete/stale"; exit 1; }
 
+      - name: Remove stale Soong build graph
+        working-directory: ${{ github.workspace }}/crdroid
+        run: |
+          set -e
+          echo "--- checking source for the removed fingerprint VINTF fragment ---"
+          if grep -R -n --exclude-dir=.git --exclude-dir=out --exclude='*.img' --exclude='*.bin' 'android.hardware.biometrics.fingerprint@2.1-service.xml' device/infinix/X6525 vendor/infinix/X6525; then
+            echo "FAIL: stale fingerprint VINTF reference remains in source"
+            exit 1
+          fi
+          echo "--- removing generated Soong graph from any previous run ---"
+          rm -rf out/soong
+          echo "Stale Soong graph removed"
+
       - name: Build
         working-directory: ${{ github.workspace }}/crdroid
         run: |
