@@ -88,10 +88,10 @@ jobs:
               verification note. Android-13-era blobs, matching the VNDK 33
               pin in device.mk/BoardConfig.mk.
             -->
-            <project name="Seuj09/android_vendor_infinix_X6525"
+            <project name="Classity-Real/vendor_infinix_X6525"
                      path="vendor/infinix/X6525"
                      remote="github"
-                     revision="lineage-20" />
+                     revision="main" />
             <!-- TODO: kernel/infinix/X6525 entry from crdroid.dependencies
                  goes here once that repo's real URL is known. Not required
                  yet since BoardConfig.mk sets
