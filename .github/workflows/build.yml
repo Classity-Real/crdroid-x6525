@@ -113,6 +113,27 @@ jobs:
           done
           echo "Kernel, DTB and DTBO prebuilts copied and verified"
 
+      - name: Copy X6525 firmware prebuilts
+        working-directory: ${{ github.workspace }}/crdroid
+        run: |
+          set -e
+          SOURCE="vendor/infinix/X6525/proprietary/vendor/firmware"
+          DEST="device/infinix/X6525/prebuilts/firmware"
+          mkdir -p "$DEST"
+          for file in focaltech_ts_fw.bin novatek_ts_fw.bin hdl_firmware_00.img hdl_firmware_01.img; do
+            test -s "$SOURCE/$file" || {
+              echo "FAIL: required firmware is missing or empty: $SOURCE/$file"
+              exit 1
+            }
+            cp "$SOURCE/$file" "$DEST/$file"
+            cmp -s "$SOURCE/$file" "$DEST/$file" || {
+              echo "FAIL: copied firmware differs: $file"
+              exit 1
+            }
+            sha256sum "$SOURCE/$file" "$DEST/$file"
+          done
+          echo "X6525 firmware prebuilts copied and verified"
+
       - name: Restore Chromium WebView makefile link
         working-directory: ${{ github.workspace }}/crdroid
         run: |
