@@ -1,21 +1,13 @@
 name: Build crDroid X6525
 
-# Manual-dispatch only: a full AOSP/crDroid build is multi-hour and
-# multi-hundred-GB, so this isn't wired to push/PR triggers.
 on:
   workflow_dispatch:
     inputs:
       crdroid_branch:
-        description: >
-          crDroid manifest branch to sync. Verified against
-          crdroidandroid/android's branch list + each branch's default.xml:
-          branch "13.0" resolves to lineage-20.0 / android-13.0.0_r75
-          (Android 13), matching this device tree's VNDK 33 vendor-blob pin
-          in device.mk/BoardConfig.mk. (This repo's own git branch is
-          separately named "12.0" — that's just this repo's branch name,
-          unrelated to crDroid's manifest branch of the same coincidental
-          string; using "12.0" here would sync an Android-12-era manifest
-          against Android-13 vendor blobs.)
+        description: "Verified crDroid Android 13 manifest branch"
+        type: choice
+        options:
+          - "13.0"
         required: true
         default: "13.0"
       lunch_target:
@@ -44,9 +36,6 @@ jobs:
           curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo
           chmod a+x ~/bin/repo
           echo "$HOME/bin" >> "$GITHUB_PATH"
-          # envsetup.sh runs `ccache_path=$(which ccache)` unconditionally;
-          # without this, `which` exiting 1 under `bash -e` kills the Build
-          # step before lunch/mka ever runs (see run 46284790136).
           sudo apt-get update -qq && sudo apt-get install -y -qq ccache
 
       - name: Configure git identity
@@ -69,33 +58,14 @@ jobs:
           cat > .repo/local_manifests/device_x6525.xml <<'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
-            <!--
-              This checks out our own device tree by remote path, not from
-              ${{ github.workspace }}/device-tree-checkout — that path only
-              carries the PR/commit this workflow is validating. Replace the
-              remote/revision below once the device tree, vendor blobs repo,
-              and kernel repo (see crdroid.dependencies) have real homes.
-            -->
             <project name="Classity-Real/crdroid-x6525"
                      path="device/infinix/X6525"
                      remote="github"
                      revision="12.0" />
-            <!--
-              Vendor blobs: this is what crdroid_X6525.mk's
-              `inherit-product, vendor/infinix/X6525/X6525-vendor.mk` needs.
-              Confirmed present on branch lineage-20 (contains X6525-vendor.mk
-              and BoardConfigVendor.mk) — see crdroid.dependencies for the
-              verification note. Android-13-era blobs, matching the VNDK 33
-              pin in device.mk/BoardConfig.mk.
-            -->
             <project name="Classity-Real/vendor_infinix_X6525"
                      path="vendor/infinix/X6525"
                      remote="github"
                      revision="main" />
-            <!-- TODO: kernel/infinix/X6525 entry from crdroid.dependencies
-                 goes here once that repo's real URL is known. Not required
-                 yet since BoardConfig.mk sets
-                 TARGET_FORCE_PREBUILT_KERNEL := true. -->
           </manifest>
           EOF
 
@@ -103,17 +73,6 @@ jobs:
         working-directory: ${{ github.workspace }}/crdroid
         run: repo sync -c --no-clone-bundle --no-tags -j$(nproc) --force-sync
 
-      # Diagnostic check added after a run (46284212718) died instantly and
-      # silently in the Build step. The preceding repo-sync log in that run
-      # printed hardware/qcom-caf/sdm845 "shared project" lines — unrelated
-      # Snapdragon-845 paths that have nothing to do with this Unisoc device
-      # — which only happens when repo's project-dedup logic finds another
-      # checkout already sharing objects on disk. That, plus a full-manifest
-      # sync finishing in under 3 minutes, points at this runner reusing a
-      # stale/unrelated cached tree rather than giving us a clean one. This
-      # step fails loudly, with real diagnostics, instead of letting a
-      # missing/broken build/ directory surface as a bare exit-1 with no
-      # output three minutes later.
       - name: Verify synced tree before building
         working-directory: ${{ github.workspace }}/crdroid
         run: |
@@ -134,19 +93,7 @@ jobs:
         working-directory: ${{ github.workspace }}/crdroid
         run: |
           set -x
-          # `mka bacon 2>&1 | tee build.log` without pipefail reports the
-          # PIPELINE's exit code as tee's (always 0), so a real build
-          # failure was being masked as step/job "success" — confirmed in
-          # run 46328943404: Soong failed with dozens of missing vendor
-          # module source paths and "soong bootstrap failed with: exit
-          # status 1", but the job still went green because of this. set
-          # -o pipefail makes the pipeline fail when mka does.
           set -o pipefail
-          # envsetup.sh does several `which <optional-tool>` probes (ccache,
-          # among others) that are allowed to come up empty — that's normal,
-          # not a failure. Source it with errexit off so a missing optional
-          # tool can't abort the step the way it did in run 46284790136, then
-          # re-enable errexit for the parts that should actually fail loud.
           set +e
           source build/envsetup.sh
           set -e
