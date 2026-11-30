@@ -21,14 +21,30 @@ Unisoc vendor blobs as this device). Done so far:
 - `BoardConfig.mk`: ISA bumped to `armv8-2a-dotprod` / `cortex-a55` baseline
   (T606 is all-ARMv8.2-A cores; see inline comment).
 - `device.mk`: inherits AOSP's 4GB Dalvik heap profile instead of the stock
-  Android-13-Go 128m/256m profile, and adds `PRODUCT_EXTRA_VNDK_VERSIONS :=
-  33` alongside the existing `PRODUCT_SHIPPING_API_LEVEL := 33` Treble pin.
+  Android-13-Go 128m/256m profile. (An earlier version of this change also
+  added `PRODUCT_EXTRA_VNDK_VERSIONS := 33` — see below for why that was
+  reverted.)
 - Added `crdroid.dependencies` (needs real repo URLs filled in — see the
   TODOs in that file) and a `.github/workflows/build.yml` using the
   `namespace-profile-workshop` runner.
 
 **Resolved via build-failure iteration:**
 
+- Build failed dumpvars with `VNDK version 33 not found`. Checked
+  crdroidandroid/android branch `13.0`'s `default.xml` directly: it only
+  ships `prebuilts/vndk/v28` through `v32` — no `v33` project exists on
+  this manifest at all. That's expected, not a missing sync: this
+  manifest's platform already IS API 33 (`android-13.0.0_r75` /
+  `lineage-20.0`), and `PRODUCT_EXTRA_VNDK_VERSIONS` only makes sense for a
+  NEWER platform keeping compat with an OLDER vendor VNDK snapshot — it's
+  meaningless (and unsupported) when the platform and the vendor blobs are
+  already the same version. Removed `PRODUCT_EXTRA_VNDK_VERSIONS := 33`
+  from `device.mk`; `PRODUCT_SHIPPING_API_LEVEL := 33` alone is the correct
+  and sufficient Treble pin here. (This line would only belong back in the
+  tree if it's ever built against a crDroid branch targeting Android 14+
+  while keeping these Android-13 vendor blobs, and only once that branch's
+  manifest actually ships a `v33` snapshot — neither is true for the `13.0`
+  branch this tree currently targets.)
 - The crDroid common-config inherit path was wrong: build run 46284790136
   (after the vendor-blobs fix below) failed dumpvars on
   `vendor/crdroid/config/common_full_phone.mk` not existing. Checked

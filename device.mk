@@ -20,10 +20,22 @@ PRODUCT_VIRTUAL_AB_COMPRESSION := true
 # PRODUCT_SHIPPING_API_LEVEL is the Treble vendor-interface contract the
 # vendor blobs below were built against (VNDK 33 / Android 13), not the
 # platform version this tree builds against. It must stay pinned here even
-# as the platform moves to a newer Android version, or VINTF will reject
-# these (unchanged) vendor blobs on every boot/OTA check.
+# if the platform build ever moves to a newer Android version than this
+# manifest branch, or VINTF will reject these (unchanged) vendor blobs on
+# every boot/OTA check.
 PRODUCT_SHIPPING_API_LEVEL := 33
-PRODUCT_EXTRA_VNDK_VERSIONS := 33
+#
+# PRODUCT_EXTRA_VNDK_VERSIONS deliberately NOT set here. It names an OLDER
+# VNDK snapshot (prebuilts/vndk/vNN) a NEWER platform build wants to stay
+# binary-compatible with. On crDroid's 13.0 manifest branch the platform
+# itself already IS API 33 (android-13.0.0_r75 / lineage-20.0) — there is no
+# newer-platform-over-older-vendor gap to bridge, and that manifest doesn't
+# even ship a prebuilts/vndk/v33 snapshot (confirmed: only v28–v32 are
+# listed in default.xml), so build/make/core/board_config.mk fails dumpvars
+# with "VNDK version 33 not found" if this is set. This line would only be
+# needed if this tree were ever built against a crDroid manifest branch
+# targeting Android 14+ while keeping these Android-13 vendor blobs — and
+# only once that branch's manifest actually includes a v33 snapshot.
 
 # Dynamic partitions
 PRODUCT_USE_DYNAMIC_PARTITIONS := true
