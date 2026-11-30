@@ -58,7 +58,17 @@ jobs:
         uses: namespacelabs/nscloud-cache-action@v1
         with:
           path: |
+            crdroid/.repo
             ~/.cache/ccache
+
+      - name: Verify restored Android repo cache
+        run: |
+          if [ -s crdroid/.repo/manifest.xml ]; then
+            echo "Namespace cache contains an existing Android repo checkout"
+            echo "Cached project objects: $(find crdroid/.repo/project-objects -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l)"
+          else
+            echo "No Android repo cache found; this first run will populate it"
+          fi
 
       - name: Configure Android ccache
         run: |
