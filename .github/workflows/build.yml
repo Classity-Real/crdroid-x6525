@@ -25,6 +25,13 @@ jobs:
         with:
           path: device-tree-checkout
 
+      - name: Checkout original X6525 prebuilts
+        uses: actions/checkout@v4
+        with:
+          repository: Classity-Real/device_infinix_X6525
+          ref: main
+          path: original-device-tree
+
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc "$AGENT_TOOLSDIRECTORY" || true
@@ -72,6 +79,23 @@ jobs:
       - name: Repo sync
         working-directory: ${{ github.workspace }}/crdroid
         run: repo sync -c --no-clone-bundle --no-tags -j$(nproc) --force-sync
+
+      - name: Copy X6525 DTBO prebuilt
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -e
+          SOURCE="original-device-tree/prebuilts/dtbo.img"
+          DEST="crdroid/device/infinix/X6525/prebuilts/dtbo.img"
+          test -s "$SOURCE" || {
+            echo "FAIL: source DTBO is missing or empty: $SOURCE"
+            exit 1
+          }
+          mkdir -p "$(dirname "$DEST")"
+          cp "$SOURCE" "$DEST"
+          test -s "$DEST"
+          echo "DTBO copied successfully"
+          sha256sum "$SOURCE" "$DEST"
+          cmp -s "$SOURCE" "$DEST"
 
       - name: Restore Chromium WebView makefile link
         working-directory: ${{ github.workspace }}/crdroid
