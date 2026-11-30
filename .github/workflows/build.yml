@@ -159,6 +159,12 @@ jobs:
           ls -la device/infinix/X6525 || { echo "FAIL: device/infinix/X6525 missing after sync"; exit 1; }
           echo "--- vendor blobs actually present? ---"
           test -f vendor/infinix/X6525/X6525-vendor.mk || { echo "FAIL: vendor/infinix/X6525/X6525-vendor.mk missing after sync — crdroid_X6525.mk's inherit-product will fail dumpvars"; exit 1; }
+          echo "--- firmware source and device-tree destination ---"
+          ls -l vendor/infinix/X6525/proprietary/vendor/firmware/focaltech_ts_fw.bin || true
+          ls -l device/infinix/X6525/prebuilts/firmware/focaltech_ts_fw.bin || true
+          test -s vendor/infinix/X6525/proprietary/vendor/firmware/focaltech_ts_fw.bin || { echo "FAIL: focaltech firmware missing from vendor checkout"; exit 1; }
+          test -s device/infinix/X6525/prebuilts/firmware/focaltech_ts_fw.bin || { echo "FAIL: focaltech firmware was not copied into device prebuilts"; exit 1; }
+          cmp -s vendor/infinix/X6525/proprietary/vendor/firmware/focaltech_ts_fw.bin device/infinix/X6525/prebuilts/firmware/focaltech_ts_fw.bin || { echo "FAIL: focaltech firmware copy does not match vendor source"; exit 1; }
           echo "--- build/envsetup.sh present? ---"
           test -f build/envsetup.sh || { echo "FAIL: build/envsetup.sh missing after sync — tree is incomplete/stale"; exit 1; }
 
