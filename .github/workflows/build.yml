@@ -80,22 +80,38 @@ jobs:
         working-directory: ${{ github.workspace }}/crdroid
         run: repo sync -c --no-clone-bundle --no-tags -j$(nproc) --force-sync
 
-      - name: Copy X6525 DTBO prebuilt
+      - name: Copy X6525 kernel, DTB and DTBO prebuilts
         working-directory: ${{ github.workspace }}
         run: |
           set -e
-          SOURCE="original-device-tree/prebuilts/dtbo.img"
-          DEST="crdroid/device/infinix/X6525/prebuilts/dtbo.img"
-          test -s "$SOURCE" || {
-            echo "FAIL: source DTBO is missing or empty: $SOURCE"
+          SOURCE="original-device-tree/prebuilts"
+          DEST="crdroid/device/infinix/X6525/prebuilts"
+          test -s "$SOURCE/kernel" || {
+            echo "FAIL: source kernel is missing or empty"
             exit 1
           }
-          mkdir -p "$(dirname "$DEST")"
-          cp "$SOURCE" "$DEST"
-          test -s "$DEST"
-          echo "DTBO copied successfully"
-          sha256sum "$SOURCE" "$DEST"
-          cmp -s "$SOURCE" "$DEST"
+          test -s "$SOURCE/dtbo.img" || {
+            echo "FAIL: source DTBO is missing or empty"
+            exit 1
+          }
+          test -s "$SOURCE/dtb/dtb.dtb" || {
+            echo "FAIL: source DTB is missing or empty"
+            exit 1
+          }
+          mkdir -p "$DEST"
+          cp -a "$SOURCE/." "$DEST/"
+          for file in kernel dtbo.img dtb/dtb.dtb; do
+            test -s "$DEST/$file" || {
+              echo "FAIL: copied prebuilt is missing or empty: $DEST/$file"
+              exit 1
+            }
+            cmp -s "$SOURCE/$file" "$DEST/$file" || {
+              echo "FAIL: copied prebuilt differs: $file"
+              exit 1
+            }
+            sha256sum "$SOURCE/$file" "$DEST/$file"
+          done
+          echo "Kernel, DTB and DTBO prebuilts copied and verified"
 
       - name: Restore Chromium WebView makefile link
         working-directory: ${{ github.workspace }}/crdroid
