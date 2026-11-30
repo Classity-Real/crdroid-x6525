@@ -185,6 +185,83 @@ jobs:
         working-directory: ${{ github.workspace }}/crdroid
         run: repo sync -c --no-clone-bundle --no-tags -j$(nproc) --force-sync
 
+      - name: Patch missing TelephonyPermissions.isShell(int) in crDroid frameworks/base
+        working-directory: ${{ github.workspace }}/crdroid
+        run: |
+          set -e
+          # Build run 46401834357 failed javac in packages/services/Telephony
+          # with "cannot find symbol: method isShell(int) location: class
+          # TelephonyPermissions" (PhoneInterfaceManager.java:8267,
+          # CarrierConfigLoader.java:1330).
+          #
+          # Root cause, confirmed by direct inspection: crDroid's own
+          # packages/services/Telephony fork (crdroidandroid/
+          # android_packages_services_Telephony, pinned correctly via
+          # snippets/crdroid.xml) calls TelephonyPermissions.isShell(int).
+          # But crDroid's own frameworks/base fork (crdroidandroid/
+          # android_frameworks_base, branch 13.0, HEAD a6b06469, last
+          # updated 2025-02-01 - this branch is effectively frozen, crDroid's
+          # active development has moved to branch 17.0) never received that
+          # method: grepped TelephonyPermissions.java at that exact synced
+          # revision, zero matches for "isShell", only the pre-existing
+          # "enforceShellOnly(int callingUid, String message)". This is an
+          # internal drift bug between two of crDroid's OWN forks on this
+          # legacy branch, not something introduced by this device tree, and
+          # not a manifest mismatch like the earlier Mms issue (both
+          # Telephony and frameworks/base already resolve to crDroid's own
+          # forks here).
+          #
+          # Confirmed via WebFetch against LineageOS/android_frameworks_base
+          # @ lineage-20.0 (the fork crDroid's frameworks/base itself
+          # descends from) that the method is a simple, long-standing
+          # one-liner:
+          #   public static boolean isShell(int uid) {
+          #       return UserHandle.isSameApp(uid, Process.SHELL_UID);
+          #   }
+          #
+          # Fix: a minimal, purely-additive source patch - insert that exact
+          # method into crDroid's synced TelephonyPermissions.java,
+          # immediately after the existing enforceShellOnly() method, rather
+          # than forking frameworks/base wholesale (rejected earlier for the
+          # Mms issue as too risky - same reasoning applies here even more
+          # so, since this is otherwise a working, in-use crDroid fork).
+          FILE="frameworks/base/telephony/common/com/android/internal/telephony/TelephonyPermissions.java"
+          test -f "$FILE" || { echo "FAIL: $FILE not found post-sync"; exit 1; }
+          if grep -q "isShell(int uid)" "$FILE"; then
+            echo "isShell(int) already present in $FILE; no patch needed (upstream may have fixed this since)."
+          else
+            grep -q "enforceShellOnly(int callingUid, String message) {" "$FILE" || {
+              echo "FAIL: anchor method enforceShellOnly not found in $FILE; refusing to patch blind"
+              exit 1
+            }
+            python3 - "$FILE" <<'PYEOF'
+          import sys
+          path = sys.argv[1]
+          with open(path) as f:
+              content = f.read()
+          anchor = "        throw new SecurityException(message + \": Only shell user can call it\");\n    }\n"
+          addition = anchor + (
+              "\n"
+              "    /**\n"
+              "     * Returns {@code true} if the specified {@code uid} is for a SHELL process,\n"
+              "     * whether or not the process is running as the system user.\n"
+              "     */\n"
+              "    public static boolean isShell(int uid) {\n"
+              "        return UserHandle.isSameApp(uid, Process.SHELL_UID);\n"
+              "    }\n"
+          )
+          if anchor not in content:
+              print("FAIL: exact anchor text not found; refusing to patch blind", file=sys.stderr)
+              sys.exit(1)
+          content = content.replace(anchor, addition, 1)
+          with open(path, "w") as f:
+              f.write(content)
+          print("Patched " + path)
+          PYEOF
+            grep -q "isShell(int uid)" "$FILE" || { echo "FAIL: patch did not take effect"; exit 1; }
+            echo "Inserted isShell(int) into $FILE"
+          fi
+
       - name: Copy X6525 kernel, DTB and DTBO prebuilts
         working-directory: ${{ github.workspace }}
         run: |
