@@ -227,6 +227,98 @@ jobs:
           test ! -e out
           echo "Previous build outputs removed; Soong and Ninja will regenerate from current source"
 
+      - name: Backport SQLiteTokenizer bracket-check API for ContactsProvider
+        working-directory: ${{ github.workspace }}/crdroid
+        run: |
+          set -e
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("frameworks/base/core/java/android/database/sqlite/SQLiteTokenizer.java")
+          source = path.read_text()
+
+          if "OPTION_CHECK_BRACKETS" not in source:
+              token_option = """    public static final int OPTION_TOKEN_ONLY = 1 << 0;
+          """
+              bracket_option = """    public static final int OPTION_TOKEN_ONLY = 1 << 0;
+
+              /**
+               * Checks brackets; an unbalanced expression or one that attempts to close an
+               * earlier bracket will result in an exception.
+               */
+              public static final int OPTION_CHECK_BRACKETS = 1 << 1;
+          """
+              if token_option not in source:
+                  raise SystemExit("FAIL: could not locate OPTION_TOKEN_ONLY declaration")
+              source = source.replace(token_option, bracket_option, 1)
+
+              length_line = "        final int len = sql.length();\n"
+              if length_line not in source:
+                  raise SystemExit("FAIL: could not locate tokenizer length declaration")
+              source = source.replace(length_line, length_line + "        int level = 0;\n", 1)
+
+              semicolon_block = """            // Semicolon is never allowed.
+                      if (ch == ';') {
+                          throw genException("Semicolon is not allowed", sql);
+                      }
+
+                      // For this purpose, we can simply ignore other characters.
+          """
+              bracket_block = """            // Semicolon is never allowed.
+                      if (ch == ';') {
+                          throw genException("Semicolon is not allowed", sql);
+                      }
+
+                      if (ch == '(') {
+                          pos++;
+                          level++;
+                          continue;
+                      }
+
+                      if (ch == ')') {
+                          pos++;
+                          level--;
+                          if (level < 0 && (options & OPTION_CHECK_BRACKETS) != 0) {
+                              throw genException("Unbalanced brackets", sql);
+                          }
+                          continue;
+                      }
+
+                      // For this purpose, we can simply ignore other characters.
+          """
+              if semicolon_block not in source:
+                  raise SystemExit("FAIL: could not locate tokenizer semicolon handling")
+              source = source.replace(semicolon_block, bracket_block, 1)
+
+              method_end = """            pos++;
+                  }
+              }
+
+              /**
+               * Test if given token is a
+          """
+              bracket_end = """            pos++;
+                  }
+                  if (level != 0 && (options & OPTION_CHECK_BRACKETS) != 0) {
+                      throw genException("Unbalanced brackets", sql);
+                  }
+              }
+
+              /**
+               * Test if given token is a
+          """
+              if method_end not in source:
+                  raise SystemExit("FAIL: could not locate tokenizer method end")
+              source = source.replace(method_end, bracket_end, 1)
+
+              path.write_text(source)
+              print("Backported OPTION_CHECK_BRACKETS with balanced-parenthesis validation")
+          else:
+              print("SQLiteTokenizer bracket-check API already present")
+          PY
+          grep -n "OPTION_CHECK_BRACKETS" frameworks/base/core/java/android/database/sqlite/SQLiteTokenizer.java
+          grep -n "Unbalanced brackets" frameworks/base/core/java/android/database/sqlite/SQLiteTokenizer.java
+
       - name: Build
         working-directory: ${{ github.workspace }}/crdroid
         run: |
