@@ -223,7 +223,6 @@ WIFI_AVOID_IFACE_RESET_MAC_CHANGE := true
 # ----------------------------------------------------------------------------
 DEVICE_MANIFEST_FILE += \
     $(DEVICE_PATH)/manifest.xml \
-    vendor/infinix/X6525/proprietary/vendor/etc/vintf/manifest/android.hardware.biometrics.fingerprint@2.1-service.xml \
     vendor/infinix/X6525/proprietary/vendor/etc/vintf/manifest/android.hardware.drm-service.clearkey.xml \
     vendor/infinix/X6525/proprietary/vendor/etc/vintf/manifest/android.hardware.gatekeeper@1.0-service.trusty.xml \
     vendor/infinix/X6525/proprietary/vendor/etc/vintf/manifest/android.hardware.health-service.example.xml \
