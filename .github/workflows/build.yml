@@ -45,6 +45,23 @@ jobs:
           echo "$HOME/bin" >> "$GITHUB_PATH"
           sudo apt-get update -qq && sudo apt-get install -y -qq ccache
 
+      - name: Configure Namespace cache volume
+        uses: namespacelabs/nscloud-cache-action@v1
+        with:
+          path: |
+            ~/.cache/ccache
+
+      - name: Configure Android ccache
+        run: |
+          set -e
+          mkdir -p "$HOME/.cache/ccache"
+          echo "USE_CCACHE=1" >> "$GITHUB_ENV"
+          echo "CCACHE_EXEC=$(command -v ccache)" >> "$GITHUB_ENV"
+          echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=35G" >> "$GITHUB_ENV"
+          ccache --set-config=max_size=35G
+          ccache --show-config
+
       - name: Configure git identity
         run: |
           git config --global user.name "crDroid Builder"
@@ -211,6 +228,7 @@ jobs:
           set -e
           lunch "${{ github.event.inputs.lunch_target }}"
           mka bacon 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          ccache --show-stats || true
 
       - name: Upload build output
         if: success()
