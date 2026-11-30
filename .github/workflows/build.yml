@@ -78,8 +78,22 @@ jobs:
                      path="device/infinix/X6525"
                      remote="github"
                      revision="12.0" />
-            <!-- TODO: vendor/infinix/X6525 and kernel/infinix/X6525 entries
-                 from crdroid.dependencies go here once those repos exist. -->
+            <!--
+              Vendor blobs: this is what crdroid_X6525.mk's
+              `inherit-product, vendor/infinix/X6525/X6525-vendor.mk` needs.
+              Confirmed present on branch lineage-20 (contains X6525-vendor.mk
+              and BoardConfigVendor.mk) — see crdroid.dependencies for the
+              verification note. Android-13-era blobs, matching the VNDK 33
+              pin in device.mk/BoardConfig.mk.
+            -->
+            <project name="Seuj09/android_vendor_infinix_X6525"
+                     path="vendor/infinix/X6525"
+                     remote="github"
+                     revision="lineage-20" />
+            <!-- TODO: kernel/infinix/X6525 entry from crdroid.dependencies
+                 goes here once that repo's real URL is known. Not required
+                 yet since BoardConfig.mk sets
+                 TARGET_FORCE_PREBUILT_KERNEL := true. -->
           </manifest>
           EOF
 
@@ -109,6 +123,8 @@ jobs:
           repo list | wc -l
           echo "--- device tree actually present? ---"
           ls -la device/infinix/X6525 || { echo "FAIL: device/infinix/X6525 missing after sync"; exit 1; }
+          echo "--- vendor blobs actually present? ---"
+          test -f vendor/infinix/X6525/X6525-vendor.mk || { echo "FAIL: vendor/infinix/X6525/X6525-vendor.mk missing after sync — crdroid_X6525.mk's inherit-product will fail dumpvars"; exit 1; }
           echo "--- build/envsetup.sh present? ---"
           test -f build/envsetup.sh || { echo "FAIL: build/envsetup.sh missing after sync — tree is incomplete/stale"; exit 1; }
 

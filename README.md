@@ -43,7 +43,12 @@ Unisoc vendor blobs as this device). Done so far:
   those values came from live `/proc/meminfo` + `oom_diag.sh` debugging on
   their specific build and would need the same validation here rather than
   being copied blind.
-- `crdroid.dependencies`' vendor/kernel repo URLs are placeholders.
+- Vendor blobs now resolved: `vendor/infinix/X6525` pulls from
+  [Seuj09/android_vendor_infinix_X6525](https://github.com/Seuj09/android_vendor_infinix_X6525)
+  (branch `lineage-20`), wired into both `crdroid.dependencies` and the CI
+  workflow's local_manifest. The kernel repo URL in `crdroid.dependencies`
+  is still a placeholder — not required yet since `BoardConfig.mk` sets
+  `TARGET_FORCE_PREBUILT_KERNEL := true`.
 - The CI workflow's `crdroid_branch` default (`12.0`) and local_manifest
   revision are unverified against the actual crDroid manifest.
 

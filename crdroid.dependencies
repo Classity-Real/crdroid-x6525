@@ -1,10 +1,15 @@
 [
     {
-        "_comment1": "TODO: fill in the real repo URL once it exists under the",
-        "_comment2": "Classity-Real org (or wherever the vendor/<oem>/<SOC> blobs repo",
-        "_comment3": "lives) — this file won't resolve dependencies until it's real.",
-        "repository": "vendor_infinix_X6525",
-        "target_path": "vendor/infinix/X6525"
+        "repository": "Seuj09/android_vendor_infinix_X6525",
+        "target_path": "vendor/infinix/X6525",
+        "remote": "github",
+        "branch": "lineage-20",
+        "_comment1": "Confirmed present: cloned 01354f4 on branch lineage-20, contains",
+        "_comment2": "X6525-vendor.mk and BoardConfigVendor.mk, which is what",
+        "_comment3": "crdroid_X6525.mk's `inherit-product, vendor/infinix/X6525/X6525-vendor.mk`",
+        "_comment4": "needs. Branch is lineage-20 (Android 13 era), matching the VNDK 33",
+        "_comment5": "pin in device.mk/BoardConfig.mk — these are the same vendor blobs",
+        "_comment6": "Seuj09's lunaris-16.2 Android-16 platform build runs on top of."
     },
     {
         "_comment1": "TODO: point this at the Helix kernel repo's actual URL.",
