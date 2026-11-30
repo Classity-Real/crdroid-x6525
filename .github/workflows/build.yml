@@ -77,13 +77,12 @@ jobs:
         working-directory: ${{ github.workspace }}/crdroid
         run: |
           mkdir -p external/chromium-webview
-          if [ ! -f external/chromium-webview/Android.mk ]; then
-            test -f external/chromium-webview/patches/os_pickup.mk || {
-              echo "FAIL: Chromium WebView os_pickup.mk is missing after repo sync"
-              exit 1
-            }
-            ln -s patches/os_pickup.mk external/chromium-webview/Android.mk
-          fi
+          test -f external/chromium-webview/patches/os_pickup.mk || {
+            echo "FAIL: Chromium WebView os_pickup.mk is missing after repo sync"
+            exit 1
+          }
+          rm -f external/chromium-webview/Android.mk
+          ln -s patches/os_pickup.mk external/chromium-webview/Android.mk
           test -f external/chromium-webview/Android.mk
 
       - name: Verify synced tree before building
