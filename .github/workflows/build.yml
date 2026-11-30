@@ -101,12 +101,41 @@ jobs:
           cat > .repo/local_manifests/device_x6525.xml <<'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
-            <!-- Use the LineageOS framework API matching the LineageOS MMS service. -->
-            <remove-project name="platform/frameworks/base" />
-            <project name="LineageOS/android_frameworks_base"
-                     path="frameworks/base"
-                     remote="github"
-                     revision="lineage-20.0" />
+            <!--
+              NOTE: a prior commit (d26ab62, "Align frameworks base with
+              LineageOS MMS API") added a <remove-project name=
+              "platform/frameworks/base"/> + <project name=
+              "LineageOS/android_frameworks_base" .../> block here, meant to
+              swap out crDroid's own frameworks/base fork for plain
+              LineageOS's to chase an MMS-API mismatch. Two problems with
+              that, found while fixing the sync error it caused:
+
+              1. "platform/frameworks/base" was never a valid project name
+                 to remove in the first place — repo sync failed with
+                 "remove-project element specifies non-existent project".
+                 Checked crdroidandroid/android's branch-13.0 manifest
+                 directly: the real, active project declaration (in
+                 snippets/crdroid.xml, not the dead commented-out line in
+                 default.xml) is
+                 `name="crdroidandroid/android_frameworks_base"`.
+
+              2. Even with the name corrected, the swap itself is risky:
+                 crDroid's frameworks/base fork is where most of crDroid's
+                 own ROM features live (QS tiles, lockscreen/statusbar
+                 customizations, etc.) — it's not a drop-in replacement for
+                 plain LineageOS's fork. Swapping it wholesale to fix one
+                 narrow MMS-API issue would likely break crDroid-specific
+                 functionality across SystemUI, Settings, and other
+                 crDroid-patched repos that expect APIs only crDroid's fork
+                 provides.
+
+              Reverted per explicit instruction: removed this block
+              entirely, restoring crDroid's own frameworks/base (the
+              manifest's default). If the original MMS-API issue is still
+              real, it should be diagnosed and fixed as a scoped patch/
+              cherry-pick against crDroid's own frameworks/base, not a full
+              fork substitution.
+            -->
             <project name="Classity-Real/crdroid-x6525"
                      path="device/infinix/X6525"
                      remote="github"
