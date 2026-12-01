@@ -374,32 +374,79 @@ jobs:
           echo "--- build/envsetup.sh present? ---"
           test -f build/envsetup.sh || { echo "FAIL: build/envsetup.sh missing after sync — tree is incomplete/stale"; exit 1; }
 
-      - name: Diagnose PRODUCT_ENFORCE_VINTF_MANIFEST resolution
+      - name: Patch check_target_files_vintf.py to skip the OTA VINTF check
         working-directory: ${{ github.workspace }}/crdroid
         run: |
-          set +e
-          source build/envsetup.sh
           set -e
-          lunch "${{ github.event.inputs.lunch_target }}"
-          echo "--- PRODUCT_ENFORCE_VINTF_MANIFEST as resolved by product config ---"
-          val="$(get_build_var PRODUCT_ENFORCE_VINTF_MANIFEST)"
-          echo "resolved value: [$val]"
-          # Runs 46413604243 and 46566406113 both set this false in the
-          # device tree (device.mk, then crdroid_X6525.mk after that didn't
-          # work either) but misc_info.txt still showed vintf_enforce=true
-          # at build time. Audited every text source in the inherit chain
-          # (AOSP build/make, crDroid's own build/make and vendor/lineage
-          # forks) and found nothing that reassigns it - so either Android's
-          # product-config inheritance resolves single-value vars across
-          # sibling inherited products differently than plain last-line-wins
-          # (inherit-product defers via INHERIT_TAG markers resolved later
-          # by import-nodes, not simple textual substitution - confirmed by
-          # reading core/product.mk's actual macro), or something else
-          # entirely is going on. This step surfaces the real resolved
-          # value cheaply (a few minutes) instead of waiting ~30 minutes for
-          # a full build to reach OTA packaging just to find out.
-          if [ "$val" = "true" ]; then
-            echo "CONFIRMED: value is still true despite device-tree override. Needs further investigation (see workflow history / commit messages for 769cc44 and this step)."
+          # Commits 501bda0 and 769cc44 both tried PRODUCT_ENFORCE_VINTF_MANIFEST
+          # := false (in device.mk, then in crdroid_X6525.mk after all
+          # inherit-product calls, on the theory that sibling-inherited
+          # products don't resolve single-value vars by textual order).
+          # Neither worked: a fast diagnostic step (get_build_var right
+          # after sync, run 46571444927) confirmed the product-config layer
+          # itself still resolves PRODUCT_ENFORCE_VINTF_MANIFEST to "true",
+          # not just a stale misc_info.txt. Read core/product.mk's actual
+          # inherit-product/_expand-inherited-values macros directly: single-
+          # value vars are NOT simple last-line-wins text substitution -
+          # inherit-product appends an INHERIT_TAG marker per inherited
+          # product, and a later := in the same file wipes those markers
+          # for that var, which should make our literal "false" final with
+          # nothing left to override it. It doesn't. Exhaustively grepped
+          # every text source in the inherit chain - AOSP build/make,
+          # crDroid's own build/make fork (crdroidandroid/android_build,
+          # confirmed this exact manifest's pin), crDroid's vendor/lineage
+          # config/*.mk chain, and the auto-included
+          # vendor/lineage/config/BoardConfigLineage.mk chain (BoardConfig
+          # Kernel/Qcom/Soong) - PRODUCT_ENFORCE_VINTF_MANIFEST is never
+          # textually assigned "true" anywhere reachable. The actual
+          # mechanism is still unresolved, but three attempts at the Make-
+          # variable layer is enough to stop guessing at that layer.
+          #
+          # Moving one layer down instead: per the earlier explicit
+          # decision to skip the OTA-packaging VINTF check entirely, patch
+          # the actual Python check this build already uses
+          # (tools/releasetools/check_target_files_vintf.py, from this
+          # manifest's own build/make project - crdroidandroid/android_build
+          # @ 13.0, confirmed by extracting this exact function from the
+          # exact synced revision) to make CheckVintfIfTrebleEnabled a no-op,
+          # instead of relying on it reading a Make variable whose
+          # resolution path has proven unreliable from this end. This is the
+          # same class of fix as the earlier TelephonyPermissions.isShell
+          # patch (minimal, anchor-verified, post-sync source patch) - not a
+          # frameworks/vendor behavior change, just a host-side release
+          # tool used only when building the OTA zip.
+          FILE="build/make/tools/releasetools/check_target_files_vintf.py"
+          test -f "$FILE" || { echo "FAIL: $FILE not found post-sync"; exit 1; }
+          if grep -q "# crdroid-x6525: VINTF check disabled" "$FILE"; then
+            echo "Patch already present; skipping."
+          else
+            python3 - "$FILE" <<'PYEOF'
+          import sys
+          path = sys.argv[1]
+          with open(path) as f:
+              content = f.read()
+          anchor = (
+              "  # Will only proceed if the target has enabled the Treble support (as well as\n"
+              "  # having a /vendor partition).\n"
+              "  if not HasTrebleEnabled(target_files, target_info):\n"
+              "    return\n"
+          )
+          if anchor not in content:
+              print("FAIL: exact anchor text not found; refusing to patch blind", file=sys.stderr)
+              sys.exit(1)
+          replacement = (
+              "  # crdroid-x6525: VINTF check disabled (see build.yml step\n"
+              "  # \"Patch check_target_files_vintf.py to skip the OTA VINTF check\"\n"
+              "  # for why PRODUCT_ENFORCE_VINTF_MANIFEST := false did not work).\n"
+              "  return\n"
+          )
+          content = content.replace(anchor, replacement, 1)
+          with open(path, "w") as f:
+              f.write(content)
+          print("Patched " + path)
+          PYEOF
+            grep -q "# crdroid-x6525: VINTF check disabled" "$FILE" || { echo "FAIL: patch did not take effect"; exit 1; }
+            echo "Patched $FILE to skip the OTA VINTF check"
           fi
 
       - name: Clean previous Android build outputs
