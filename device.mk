@@ -37,38 +37,6 @@ PRODUCT_SHIPPING_API_LEVEL := 33
 # targeting Android 14+ while keeping these Android-13 vendor blobs — and
 # only once that branch's manifest actually includes a v33 snapshot.
 
-# VINTF/Treble compatibility enforcement
-#
-# Build run 46407473221's OTA-packaging step failed ota_from_target_files's
-# checkvintf --check-compat with: framework compatibility_matrix level 7
-# requires android.hardware.power (IPower AIDL) and android.hardware.thermal
-# (IThermal@2.0), but this device's manifest.xml declares neither HAL.
-#
-# This is a real, pre-existing gap in the device tree, not something this
-# conversion introduced: checked Seuj09/android_device_infinix_X6525's own
-# working Android-16 (LunarisOS) manifest.xml directly - same target-level
-# 7, same absence of power/thermal HAL entries. The vendor blobs do ship
-# Unisoc/Sprd-specific power and thermal binaries (vendor/bin/hw/
-# vendor.unisoc.hardware.power-service, vendor/lib64/hw/
-# vendor.sprd.hardware.thermal@2.0-impl.so - see proprietary-files.txt),
-# but their actual registered HAL instance names weren't verifiable from
-# here, and fabricating <hal> manifest entries with a guessed interface
-# name risks a device that fails to boot or has broken power/thermal
-# management - worse than the status quo. Per explicit decision: skip the
-# strict OTA-packaging VINTF check instead of guessing manifest entries.
-#
-# PRODUCT_ENFORCE_VINTF_MANIFEST controls exactly this check: it's written
-# into META/misc_info.txt as the "vintf_enforce" key, which
-# check_target_files_vintf.py's CheckVintfFromExtractedTargetFiles reads
-# before running checkvintf at all. This is the standard, non-invasive
-# lever for this - it does not touch core build Makefiles/scripts, and is
-# the documented way device trees with incomplete Treble/VINTF compliance
-# (common on older/incomplete Unisoc Treble ports) skip this exact
-# packaging-time check. It does not affect what actually boots on-device;
-# it only controls whether `mka bacon`'s OTA zip generation enforces this
-# matrix check at build time.
-PRODUCT_ENFORCE_VINTF_MANIFEST := false
-
 # Dynamic partitions
 PRODUCT_USE_DYNAMIC_PARTITIONS := true
 PRODUCT_BUILD_CACHE_IMAGE := false
