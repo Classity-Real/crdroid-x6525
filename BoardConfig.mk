@@ -77,7 +77,7 @@ BOARD_KERNEL_OFFSET := 0x00008000
 BOARD_RAMDISK_OFFSET := 0x05400000
 BOARD_KERNEL_TAGS_OFFSET := 0x00000100
 BOARD_DTB_OFFSET := 0x01f00000
-BOARD_KERNEL_CMDLINE := console=ttyS1,115200n8 androidboot.selinux=permissive enforcing=0
+BOARD_KERNEL_CMDLINE := console=ttyS1,115200n8 androidboot.selinux=permissive enforcing=0 loglevel=7 ignore_loglevel
 BOARD_KERNEL_IMAGE_NAME := Image
 BOARD_RAMDISK_USE_LZ4 := true
 BOARD_MKBOOTIMG_ARGS += \
@@ -174,7 +174,24 @@ BOARD_ROOT_EXTRA_FOLDERS += tranfs blackbox
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/rootdir/etc/fstab.X6525
 TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
 BOARD_DO_NOT_STRIP_VENDOR_RAMDISK_MODULES := true
-BOARD_VENDOR_RAMDISK_KERNEL_MODULES := $(wildcard $(DEVICE_PATH)/prebuilts/modules/*.ko)
+# Root cause of the device hanging at the manufacturer logo in both normal
+# boot and recovery: this wildcard pointed at prebuilts/modules/*.ko (flat),
+# but every .ko this device actually ships lives one level down, in
+# prebuilts/modules/vendor_ramdisk/*.ko (storage, clock, PMIC regulators,
+# display/DRM, etc. - confirmed by diffing against
+# Classity-Real/device_infinix_X6525, the original working device tree this
+# was converted from). The flat wildcard matched nothing, so
+# BOARD_VENDOR_RAMDISK_KERNEL_MODULES - and therefore
+# BOARD_RECOVERY_KERNEL_MODULES below, which reuses it - silently resolved
+# to an empty list. Both the vendor ramdisk and the recovery ramdisk ship
+# with zero kernel modules as a result: no storage/clock/display drivers
+# load, so the kernel hangs right after the bootloader splash in either
+# boot path. This matches the reported symptom exactly (stuck on logo, same
+# in recovery). The CI workflow already stages the correct files at
+# prebuilts/modules/vendor_ramdisk/*.ko (see the "Copy X6525 kernel, DTB
+# and DTBO prebuilts" step's cp -a, and these files are now also committed
+# directly to this repo as a safety net) - only this wildcard path was wrong.
+BOARD_VENDOR_RAMDISK_KERNEL_MODULES := $(wildcard $(DEVICE_PATH)/prebuilts/modules/vendor_ramdisk/*.ko)
 BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := $(strip $(shell cat $(DEVICE_PATH)/rootdir/etc/modules.load))
 BOARD_VENDOR_RAMDISK_RECOVERY_KERNEL_MODULES_LOAD := $(strip $(shell cat $(DEVICE_PATH)/rootdir/etc/modules.load.recovery))
 BOARD_DO_NOT_STRIP_RECOVERY_MODULES := true

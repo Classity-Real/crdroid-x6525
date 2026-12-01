@@ -3,6 +3,16 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+# Declares this device tree's own Soong namespace (paired with the top-level
+# Android.bp's soong_namespace{}). Missing from this tree until restored
+# here from Classity-Real/device_infinix_X6525 (the original working device
+# tree this was converted from) - without it, rootdir/Android.bp's modules
+# resolve in the global namespace instead of this device's own, which is
+# how Soong avoids name collisions against other devices/vendor trees in
+# the same build (see that original repo's own "Drop all Soong-colliding
+# audio HAL prebuilts" commit for a real instance of what this prevents).
+PRODUCT_SOONG_NAMESPACES += device/infinix/X6525
+
 # Ported from Seuj09/android_device_infinix_X6525@51c6c77: replace the stock
 # Android 13 Go 128m/256m Dalvik heap profile with AOSP's standard 4GB
 # profile, since this tree now targets a non-Go platform build.
