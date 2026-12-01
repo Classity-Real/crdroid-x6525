@@ -1,0 +1,62 @@
+name: Namespace artifact mirror
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Successful 'Build crDroid X6525' run ID to mirror"
+        required: true
+        default: ""
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  mirror:
+    runs-on: namespace-profile-workshop
+    steps:
+      - name: Resolve source run
+        id: src
+        run: |
+          set -eux
+          RUN_ID="${{ inputs.run_id }}"
+          if [ -z "$RUN_ID" ]; then
+            echo "No run_id provided; nothing to mirror." >&2
+            exit 1
+          fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "Mirroring artifacts from run $RUN_ID"
+
+      - name: Download GitHub artifacts from source run
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ steps.src.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts
+          # If the source run only produced some of the artifacts, continue
+          # with whatever is available.
+          merge-multiple: true
+
+      - name: Show what we got
+        run: |
+          set -eux
+          find artifacts -type f | sort || true
+          du -sh artifacts/* 2>/dev/null || true
+
+      - name: Upload crDroid build (ROM zip) to Namespace
+        if: hashFiles('artifacts/**/*.zip') != ''
+        uses: namespace-actions/upload-artifact@v1
+        with:
+          name: crdroid-X6525-${{ steps.src.outputs.run_id }}
+          path: artifacts/**/*.zip
+          compression-level: 0
+          if-no-files-found: ignore
+
+      - name: Upload build log to Namespace
+        if: hashFiles('artifacts/**/build.log') != ''
+        uses: namespace-actions/upload-artifact@v1
+        with:
+          name: crdroid-X6525-build-log-${{ steps.src.outputs.run_id }}
+          path: artifacts/**/build.log
+          if-no-files-found: ignore
