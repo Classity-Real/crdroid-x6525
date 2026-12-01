@@ -374,6 +374,34 @@ jobs:
           echo "--- build/envsetup.sh present? ---"
           test -f build/envsetup.sh || { echo "FAIL: build/envsetup.sh missing after sync — tree is incomplete/stale"; exit 1; }
 
+      - name: Diagnose PRODUCT_ENFORCE_VINTF_MANIFEST resolution
+        working-directory: ${{ github.workspace }}/crdroid
+        run: |
+          set +e
+          source build/envsetup.sh
+          set -e
+          lunch "${{ github.event.inputs.lunch_target }}"
+          echo "--- PRODUCT_ENFORCE_VINTF_MANIFEST as resolved by product config ---"
+          val="$(get_build_var PRODUCT_ENFORCE_VINTF_MANIFEST)"
+          echo "resolved value: [$val]"
+          # Runs 46413604243 and 46566406113 both set this false in the
+          # device tree (device.mk, then crdroid_X6525.mk after that didn't
+          # work either) but misc_info.txt still showed vintf_enforce=true
+          # at build time. Audited every text source in the inherit chain
+          # (AOSP build/make, crDroid's own build/make and vendor/lineage
+          # forks) and found nothing that reassigns it - so either Android's
+          # product-config inheritance resolves single-value vars across
+          # sibling inherited products differently than plain last-line-wins
+          # (inherit-product defers via INHERIT_TAG markers resolved later
+          # by import-nodes, not simple textual substitution - confirmed by
+          # reading core/product.mk's actual macro), or something else
+          # entirely is going on. This step surfaces the real resolved
+          # value cheaply (a few minutes) instead of waiting ~30 minutes for
+          # a full build to reach OTA packaging just to find out.
+          if [ "$val" = "true" ]; then
+            echo "CONFIRMED: value is still true despite device-tree override. Needs further investigation (see workflow history / commit messages for 769cc44 and this step)."
+          fi
+
       - name: Clean previous Android build outputs
         working-directory: ${{ github.workspace }}/crdroid
         run: |
